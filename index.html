@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+  <title>Self-Frame Studio</title>
+  <style>
+    :root {
+      --bg: #0f1117; --panel: #181c26; --panel-2: #222836;
+      --text: #eef1f7; --muted: #9aa3b8; --accent: #6366f1;
+      --accent-2: #06b6d4; --danger: #ef4444; --ok: #10b981; --border: #2f3649;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 14px; font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: radial-gradient(circle at top, #1b2234, var(--bg) 60%); color: var(--text); min-height: 100vh;
+    }
+    .layout {
+      display: grid; grid-template-columns: 200px minmax(0, 1fr) 200px;
+      gap: 12px; max-width: 1440px; margin: 0 auto; align-items: start;
+    }
+    @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } .side-ad { display: none; } }
+    .side-ad {
+      position: sticky; top: 14px; background: var(--panel); border: 1px dashed #4d587a;
+      border-radius: 12px; padding: 10px; min-height: 180px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s;
+    }
+    .side-ad:hover { border-color: var(--accent-2); }
+    .side-ad-media { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; background: #090b10; margin-bottom: 8px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
+    }
+    .brand { margin: 0; font-size: 21px; background: linear-gradient(90deg, #a5b4fc, #22d3ee); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .top-right-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-left: auto; }
+    .mini-counters { display: flex; gap: 6px; align-items: center; }
+    .mini-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px 9px; font-size: 11px; color: #cbd5e1; white-space: nowrap;
+    }
+    .avatar-pill {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #051018;
+      font-weight: 800; font-size: 12px; padding: 5px 10px; border-radius: 999px; cursor: default;
+    }
+    button, .file-btn, select, input, textarea, a.btn {
+      border-radius: 8px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    button, .file-btn, a.btn {
+      background: var(--accent); color: #fff; border: none; padding: 7px 11px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: var(--accent-2); color: #06131a; }
+    button.ghost, a.btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: var(--danger); }
+    button.ok { background: var(--ok); color: #051610; }
+    button.active { outline: 2px solid #22d3ee; }
+    select, input, textarea { background: #10131b; color: var(--text); border: 1px solid var(--border); padding: 7px 10px; }
+    input[type="file"] { display: none; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+    .hero-ad {
+      background: linear-gradient(135deg, rgba(99,102,241,0.16), rgba(6,182,212,0.14));
+      border: 1px solid #4d587a; border-radius: 12px; padding: 14px; margin-bottom: 12px; cursor: pointer; transition: border-color .15s;
+    }
+    .hero-ad:hover { border-color: var(--accent-2); }
+    .hero-media-wrap {
+      width: 100%; max-height: 280px; background: #090b10; border-radius: 10px;
+      overflow: hidden; display: flex; justify-content: center; align-items: center; margin: 10px 0;
+    }
+    .hero-media-wrap img, .hero-media-wrap video { max-width: 100%; max-height: 280px; object-fit: contain; }
+    .ad-tag { font-size: 10px; background: #2b3348; color: #cbd5e1; padding: 2px 7px; border-radius: 4px; font-weight: 700; }
+    .info-box { background: var(--panel-2); border-left: 3px solid var(--accent-2); padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; }
+    .online-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .online-chip { background: rgba(16,185,129,0.14); border: 1px solid rgba(16,185,129,0.4); color: #6ee7b7; font-size: 11px; padding: 3px 8px; border-radius: 999px; }
+
+    /* Studio Timeline + Fade */
+    .preview-wrap { display: flex; justify-content: center; align-items: center; min-height: 220px; background: #090b10; border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+    canvas { background: #000; border: 2px solid #3c4358; border-radius: 8px; max-width: 100%; }
+    .track { position: relative; background: #11141c; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; overflow: hidden; user-select: none; }
+    .ruler { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); border-bottom: 1px dashed #2e3446; padding-bottom: 4px; margin-bottom: 8px; }
+    .bar { position: relative; height: 28px; margin-bottom: 6px; background: #1f2431; border-radius: 5px; }
+    .block { position: absolute; top: 0; height: 100%; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; font-size: 12px; font-weight: 600; color: #fff; cursor: grab; white-space: nowrap; overflow: hidden; }
+    .block.video { background: #7c3aed; } .block.image { background: #059669; } .block.audio { background: #d97706; } .block.text { background: #0284c7; }
+    .rh { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: ew-resize; background: rgba(255,255,255,0.28); }
+    .playhead { position: absolute; top: 6px; bottom: 6px; width: 2px; background: #ef4444; z-index: 10; pointer-events: none; }
+    .clip-row { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+    .clip-row.dragging { opacity: 0.45; }
+
+    .auth-gate { position: fixed; inset: 0; background: rgba(9, 11, 16, 0.94); display: flex; align-items: center; justify-content: center; z-index: 2000; padding: 16px; }
+    .auth-card { width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .provider-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .email-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.72); display: none; align-items: center; justify-content: center; z-index: 2500; padding: 16px; }
+    .modal.open { display: flex; }
+    .modal-card { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <h2 style="margin:0 0 6px;" data-i18n="loginRequired">🔐 Login Required</h2>
+      <div class="muted" style="margin-bottom:14px;" data-i18n="loginHint">Choose a provider to pick or enter your email list.</div>
+      <div class="provider-grid">
+        <button type="button" class="ghost provider-btn" data-provider="Gmail">📧 Gmail</button>
+        <button type="button" class="ghost provider-btn" data-provider="Facebook">📘 Facebook</button>
+        <button type="button" class="ghost provider-btn" data-provider="Instagram">📸 Instagram</button>
+        <button type="button" class="ghost provider-btn" data-provider="Other">🌐 Other</button>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="loginId" type="text" placeholder="Email / Handle" style="flex:1;">
+        <input id="loginName" type="text" placeholder="Display Name" style="flex:1;">
+      </div>
+      <button id="emailLoginBtn" type="button" style="width:100%; justify-content:center;" data-i18n="emailContinue">✉️ Continue with Email</button>
+    </div>
+  </div>
+
+  <div id="emailModal" class="modal">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h4 id="emailModalTitle" style="margin:0;">Select Email</h4>
+        <button id="emailModalClose" type="button" class="ghost">✕</button>
+      </div>
+      <div id="emailListBox" style="max-height:220px; overflow:auto; margin-bottom:10px;"></div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="newEmailInput" type="email" placeholder="new.account@example.com" style="flex:1;">
+        <button id="addEmailBtn" type="button" class="ok" data-i18n="useEmail">Use</button>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <a id="openProviderMailLink" href="https://mail.google.com" target="_blank" rel="noopener noreferrer" class="btn ghost" data-i18n="openMailDomain">Open Webmail</a>
+        <button id="emailModalCancel" type="button" class="ghost" data-i18n="cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty Ad Slot Contact Modal -->
+  <div id="inquiryModal" class="modal">
+    <div class="modal-card">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h4 style="margin:0;">✉️ Contact Admin for Ad Slot</h4>
+        <button id="inquiryClose" type="button" class="ghost">✕</button>
+      </div>
+      <div id="inquirySlotInfo" class="muted" style="margin-bottom:10px;"></div>
+      <div style="margin-bottom:8px;"><input id="inqName" type="text" placeholder="Your Name" maxlength="100" style="width:100%;"></div>
+      <div style="margin-bottom:8px;"><input id="inqContact" type="text" placeholder="Email or Phone for callback" maxlength="120" style="width:100%;"></div>
+      <div style="margin-bottom:10px;"><textarea id="inqMessage" rows="4" maxlength="1000" placeholder="Write your message / campaign details..." style="width:100%;"></textarea></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="inquiryCancel" type="button" class="ghost">Cancel</button>
+        <button id="inquirySend" type="button" class="ok">Send Message</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fade Settings Modal -->
+  <div id="fadeModal" class="modal">
+    <div class="modal-card">
+      <h4 style="margin-top:0;">✨ Fade Settings</h4>
+      <div id="fadeName" class="muted" style="margin-bottom:10px;"></div>
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <label>Fade In (s)</label><input id="fadeInInput" type="number" step="0.1" min="0" value="0.5" style="width:90px;">
+      </div>
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <label>Fade Out (s)</label><input id="fadeOutInput" type="number" step="0.1" min="0" value="0.5" style="width:90px;">
+      </div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="fadeCancelBtn" type="button" class="ghost">Cancel</button>
+        <button id="fadeSaveBtn" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div id="leftAdContainer"></div>
+
+    <main>
+      <div class="topbar">
+        <div>
+          <h1 id="siteTitle" class="brand">⚡ Self-Frame Studio</h1>
+          <div id="siteTagline" class="muted">Home • Studio • Dynamic Ad Divs</div>
+          <div class="row" style="margin-top:8px;">
+            <button id="navHome" type="button" class="ghost active" data-i18n="navHome">🏠 Home</button>
+            <button id="navStudio" type="button" class="ghost" data-i18n="navStudio">🎬 Studio</button>
+            <select id="aspectSelect">
+              <option value="16:9" selected>16:9</option>
+              <option value="9:16">9:16</option>
+              <option value="1:1">1:1</option>
+              <option value="4:3">4:3</option>
+            </select>
+            <select id="langSelect">
+              <option value="en" selected>English</option>
+              <option value="th">ไทย</option>
+              <option value="ja">日本語</option>
+              <option value="zh">中文</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="top-right-stack">
+          <div class="row">
+            <span id="userAbbr" class="avatar-pill" title="Guest">GS</span>
+            <button id="logoutBtn" type="button" class="ghost hidden" data-i18n="logout">Logout</button>
+          </div>
+          <div class="mini-counters">
+            <div class="mini-box"><span data-i18n="usersLabel">👥 Users</span>: <strong id="stUsers">0</strong></div>
+            <div class="mini-box"><span data-i18n="onlineLabel">🟢 Online</span>: <strong id="stOnline">0</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <section id="homeView">
+        <div id="dynamicHeroContainer"></div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h3 style="margin:0;" data-i18n="infoTitle">ℹ️ Website Information</h3>
+            <button id="openStudioBtn" type="button" data-i18n="goStudio">Go to Studio →</button>
+          </div>
+          <div id="infoFeed" style="margin-top:10px;"></div>
+          <div class="muted" style="margin-top:10px;" data-i18n="onlineListLabel">Online Users List:</div>
+          <div id="onlineListBox" class="online-chips"></div>
+        </div>
+      </section>
+
+      <section id="studioView" class="hidden">
+        <div class="card">
+          <div class="preview-wrap"><canvas id="canvas" width="640" height="360"></canvas></div>
+          <div class="row" style="margin-bottom:8px;">
+            <label class="file-btn"><span data-i18n="addMedia">+ Add Video/Image/Audio</span><input id="fileInput" type="file" accept="video/*,image/*,audio/*" multiple></label>
+            <button id="addTextBtn" type="button" class="secondary" data-i18n="addText">+ Add Text</button>
+            <button id="playBtn" type="button">▶ Play</button>
+            <button id="pauseBtn" type="button">⏸ Pause</button>
+            <button id="resetBtn" type="button">⏮ Reset</button>
+            <button id="exportBtn" type="button" class="danger" data-i18n="exportMp4">⏺ Export MP4</button>
+            <span id="timeText" style="margin-left:auto; font-weight:700;">0.00 / 10.00 s</span>
+          </div>
+          <div id="statusText" class="muted" style="margin-bottom:8px;"></div>
+          <div id="trackBox" class="track hidden">
+            <div id="playhead" class="playhead" style="left:10px;"></div>
+            <div id="ruler" class="ruler"></div>
+            <div id="lanes"></div>
+          </div>
+          <div id="clipList"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="rightAdContainer"></div>
+  </div>
+
+  <script>
+    const USERS_KEY = 'sfs_users_v2';
+    const SESSION_KEY = 'sfs_session_v2';
+    const ADS_KEY = 'sfs_ads_v3';
+    const SLOTS_KEY = 'sfs_ad_slots_v1';
+    const EMAILS_KEY = 'sfs_email_list_v1';
+    const ONLINE_KEY = 'sfs_online_v1';
+    const SITE_INFO_KEY = 'sfs_site_info_v1';
+    const INQUIRIES_KEY = 'sfs_ad_inquiries_v1';
+    const LANG_KEY = 'sfs_lang_v1';
+
+    const I18N = {
+      en: {
+        navHome: '🏠 Home', navStudio: '🎬 Studio', logout: 'Logout',
+        loginRequired: '🔐 Login Required', loginHint: 'Choose a provider to pick or enter your email list.',
+        emailContinue: '✉️ Continue with Email', useEmail: 'Use', openMailDomain: 'Open Webmail', cancel: 'Cancel',
+        usersLabel: '👥 Users', onlineLabel: '🟢 Online', infoTitle: 'ℹ️ Website Information',
+        goStudio: 'Go to Studio →', onlineListLabel: 'Online Users List:',
+        addMedia: '+ Add Video/Image/Audio', addText: '+ Add Text', exportMp4: '⏺ Export MP4',
+        emptySlot: 'Empty ad slot — click to send a message to Admin.'
+      },
+      th: {
+        navHome: '🏠 หน้าหลัก', navStudio: '🎬 สตูดิโอ', logout: 'ออกจากระบบ',
+        loginRequired: '🔐 กรุณาเข้าสู่ระบบ', loginHint: 'เลือกช่องทางเพื่อเลือกรายการอีเมลหรือกรอกอีเมลใหม่',
+        emailContinue: '✉️ เข้าสู่ระบบด้วยอีเมล', useEmail: 'ใช้งาน', openMailDomain: 'เปิดเว็บเมล', cancel: 'ยกเลิก',
+        usersLabel: '👥 ผู้ใช้', onlineLabel: '🟢 ออนไลน์', infoTitle: 'ℹ️ ข้อมูลเว็บไซต์',
+        goStudio: 'ไปที่ Studio →', onlineListLabel: 'รายชื่อผู้ใช้ออนไลน์:',
+        addMedia: '+ เพิ่มวิดีโอ/รูป/เสียง', addText: '+ เพิ่มข้อความ', exportMp4: '⏺ ส่งออก MP4',
+        emptySlot: 'ป้ายโฆษณานี้ยังว่าง — คลิกเพื่อส่งข้อความถึง Admin'
+      },
+      ja: {
+        navHome: '🏠 ホーム', navStudio: '🎬 スタジオ', logout: 'ログアウト',
+        loginRequired: '🔐 ログインが必要です', loginHint: 'プロバイダーを選択してメール一覧から選ぶか入力してください。',
+        emailContinue: '✉️ メールで続行', useEmail: '使用', openMailDomain: 'Webメールを開く', cancel: 'キャンセル',
+        usersLabel: '👥 ユーザー', onlineLabel: '🟢 オンライン', infoTitle: 'ℹ️ サイト情報',
+        goStudio: 'スタジオへ →', onlineListLabel: 'オンラインユーザー:',
+        addMedia: '+ 素材追加', addText: '+ 文字追加', exportMp4: '⏺ MP4書き出し',
+        emptySlot: '広告枠は空いています — クリックして管理者に連絡'
+      },
+      zh: {
+        navHome: '🏠 主页', navStudio: '🎬 工作室', logout: '退出',
+        loginRequired: '🔐 需要登录', loginHint: '选择登录方式以从邮箱列表中选择或输入邮箱。',
+        emailContinue: '✉️ 使用邮箱继续', useEmail: '使用', openMailDomain: '打开网页邮箱', cancel: '取消',
+        usersLabel: '👥 用户', onlineLabel: '🟢 在线', infoTitle: 'ℹ️ 网站信息',
+        goStudio: '前往工作室 →', onlineListLabel: '在线用户列表:',
+        addMedia: '+ 添加媒体', addText: '+ 添加文本', exportMp4: '⏺ 导出 MP4',
+        emptySlot: '广告位为空 — 点击向管理员发送消息'
+      }
+    };
+
+    const DEFAULT_SLOTS = [
+      { id: 'ad-hero', side: 'center', label: 'Hero Main Ad' },
+      { id: 'ad-left-1', side: 'left', label: 'Left Side Ad 1' },
+      { id: 'ad-right-1', side: 'right', label: 'Right Side Ad 1' }
+    ];
+    const DEFAULT_ADS = [
+      { id: 1, slotId: 'ad-hero', title: 'Creator Kit Pro', desc: 'Loops, LUTs & overlays.', url: 'https://example.com/kit', mediaType: 'image', mediaSrc: '', active: true },
+      { id: 2, slotId: 'ad-left-1', title: 'Font Vault Studio', desc: 'Captions for short videos.', url: 'https://example.com/fonts', mediaType: 'image', mediaSrc: '', active: true },
+      { id: 3, slotId: 'ad-right-1', title: 'Sound Lab', desc: 'Royalty-free backing tracks.', url: 'https://example.com/audio', mediaType: 'image', mediaSrc: '', active: true }
+    ];
+    const DEFAULT_SITE_INFO = {
+      title: '⚡ Self-Frame Studio',
+      tagline: 'Home • Studio • Dynamic Ad Divs',
+      items: [
+        'Self-Frame Studio supports dynamic ad Div IDs managed from admin.html.',
+        'Click any ad to visit its URL, or click an empty slot to message Admin.'
+      ]
+    };
+    const PROVIDER_MAIL_URLS = {
+      Gmail: 'https://mail.google.com',
+      Facebook: 'https://www.facebook.com',
+      Instagram: 'https://www.instagram.com',
+      Other: 'https://accounts.google.com'
+    };
+
+    const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    function sanitizeUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const candidate = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+      try {
+        const u = new URL(candidate);
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+      } catch {
+        return '';
+      }
+    }
+    function isSafeMediaSrc(src) {
+      return typeof src === 'string' && /^(data:image\/(gif|jpeg|png|bmp);base64,|data:video\/mp4;base64,|blob:)/i.test(src);
+    }
+
+    const loadJSON = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
+    const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+    let users = loadJSON(USERS_KEY, []);
+    let session = loadJSON(SESSION_KEY, null);
+    let emailList = loadJSON(EMAILS_KEY, ['creator@gmail.com', 'studio@example.com']);
+    let currentLang = localStorage.getItem(LANG_KEY) || 'en';
+    let pendingProvider = 'Email';
+    let activeInquirySlot = null;
+    const tabId = 'tab_' + Math.random().toString(36).slice(2, 9);
+
+    function applyLang() {
+      const dict = I18N[currentLang] || I18N.en;
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const k = el.getAttribute('data-i18n');
+        if (dict[k]) el.textContent = dict[k];
+      });
+      langSelect.value = currentLang;
+    }
+    langSelect.onchange = (e) => {
+      currentLang = e.target.value;
+      localStorage.setItem(LANG_KEY, currentLang);
+      applyLang();
+      renderDynamicAds();
+    };
+
+    function initialsOf(name) {
+      const parts = String(name || 'GS').trim().split(/\s+/);
+      return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase() || 'US';
+    }
+
+    function updateHeartbeat() {
+      session = loadJSON(SESSION_KEY, null);
+      const now = Date.now();
+      const online = loadJSON(ONLINE_KEY, {});
+      Object.keys(online).forEach(k => { if (now - online[k].ts > 15000) delete online[k]; });
+      if (session) online[tabId] = { id: session.identifier, name: session.name, provider: session.provider, ts: now };
+      else delete online[tabId];
+      saveJSON(ONLINE_KEY, online);
+      renderOnline(online);
+    }
+
+    function renderOnline(onlineMap) {
+      const map = onlineMap || loadJSON(ONLINE_KEY, {});
+      const list = Object.values(map);
+      stOnline.textContent = list.length;
+      onlineListBox.innerHTML = '';
+      if (!list.length) {
+        const m = document.createElement('span'); m.className = 'muted'; m.textContent = 'No active users online.';
+        onlineListBox.appendChild(m); return;
+      }
+      list.forEach(u => {
+        const chip = document.createElement('span');
+        chip.className = 'online-chip';
+        chip.textContent = `${u.name} (${u.provider})`;
+        onlineListBox.appendChild(chip);
+      });
+    }
+
+    function syncAuthGate() {
+      session = loadJSON(SESSION_KEY, null);
+      users = loadJSON(USERS_KEY, []);
+      stUsers.textContent = users.length;
+      if (session) {
+        authGate.classList.add('hidden');
+        userAbbr.textContent = initialsOf(session.name);
+        userAbbr.title = `${session.name} • ${session.provider} • ${session.identifier} • ${session.role}`;
+        logoutBtn.classList.remove('hidden');
+      } else {
+        authGate.classList.remove('hidden');
+        userAbbr.textContent = 'GS';
+        userAbbr.title = 'Guest (Not signed in)';
+        logoutBtn.classList.add('hidden');
+      }
+      updateHeartbeat();
+    }
+
+    function renderEmailPickerList() {
+      const combined = Array.from(new Set([...emailList, ...users.map(u => u.identifier).filter(id => id.includes('@'))]));
+      emailListBox.innerHTML = '';
+      if (!combined.length) {
+        const m = document.createElement('div'); m.className = 'muted'; m.textContent = 'No saved emails yet.';
+        emailListBox.appendChild(m); return;
+      }
+      combined.forEach(em => {
+        const row = document.createElement('div'); row.className = 'email-item';
+        const sp = document.createElement('span'); sp.textContent = em;
+        const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'secondary';
+        btn.textContent = (I18N[currentLang] || I18N.en).useEmail;
+        btn.onclick = () => completeLogin(pendingProvider, em, loginName.value);
+        row.append(sp, btn); emailListBox.appendChild(row);
+      });
+    }
+
+    document.querySelectorAll('.provider-btn').forEach(btn => {
+      btn.onclick = () => {
+        const provider = btn.dataset.provider || 'Other';
+        pendingProvider = provider;
+        emailModalTitle.textContent = `${provider} — Select Email`;
+        openProviderMailLink.href = PROVIDER_MAIL_URLS[provider] || 'https://mail.google.com';
+        newEmailInput.value = loginId.value.includes('@') ? loginId.value : '';
+        renderEmailPickerList();
+        emailModal.classList.add('open');
+      };
+    });
+    const closeEmailModal = () => emailModal.classList.remove('open');
+    emailModalClose.onclick = emailModalCancel.onclick = closeEmailModal;
+
+    function completeLogin(provider, identifier, name) {
+      const idVal = (identifier || `${provider.toLowerCase()}_${Date.now().toString().slice(-4)}`).trim();
+      const nameVal = (name || idVal.split('@')[0]).trim();
+      const isAdmin = idVal.toLowerCase() === 'admin@selfframe.local' || nameVal.toLowerCase() === 'admin';
+      let u = users.find(x => x.provider === provider && x.identifier === idVal);
+      if (u) { u.name = nameVal; u.role = isAdmin ? 'Admin' : 'User'; u.logins += 1; u.lastLogin = new Date().toISOString(); }
+      else { u = { id: 'u_' + Date.now(), provider, identifier: idVal, name: nameVal, role: isAdmin ? 'Admin' : 'User', logins: 1, lastLogin: new Date().toISOString() }; users.unshift(u); }
+      if (idVal.includes('@') && !emailList.includes(idVal)) { emailList.unshift(idVal); saveJSON(EMAILS_KEY, emailList); }
+      session = u;
+      saveJSON(USERS_KEY, users); saveJSON(SESSION_KEY, session);
+      closeEmailModal(); syncAuthGate();
+    }
+    addEmailBtn.onclick = () => { const v = newEmailInput.value.trim(); if (!v.includes('@')) return alert('Invalid email'); completeLogin(pendingProvider, v, loginName.value); };
+    emailLoginBtn.onclick = () => { const v = loginId.value.trim(); if (v.includes('@')) completeLogin('Email', v, loginName.value); else { pendingProvider = 'Email'; emailModalTitle.textContent = 'Email — Select Email'; renderEmailPickerList(); emailModal.classList.add('open'); } };
+    logoutBtn.onclick = () => { session = null; saveJSON(SESSION_KEY, null); syncAuthGate(); };
+
+    function openInquiryModal(slotId, label) {
+      activeInquirySlot = { id: slotId, label };
+      inquirySlotInfo.textContent = `Target Div: #${slotId} (${label})`;
+      inqName.value = session?.name || '';
+      inqContact.value = session?.identifier || '';
+      inqMessage.value = '';
+      inquiryModal.classList.add('open');
+    }
+    const closeInquiryModal = () => inquiryModal.classList.remove('open');
+    inquiryClose.onclick = inquiryCancel.onclick = closeInquiryModal;
+
+    inquirySend.onclick = () => {
+      const msg = inqMessage.value.trim();
+      const contact = inqContact.value.trim();
+      if (!contact || !msg) return alert('Please enter contact info and message.');
+      const list = loadJSON(INQUIRIES_KEY, []);
+      list.unshift({
+        id: 'inq_' + Date.now(),
+        slotId: activeInquirySlot?.id || 'unknown',
+        slotLabel: activeInquirySlot?.label || '',
+        name: (inqName.value.trim() || 'Guest').slice(0, 100),
+        contact: contact.slice(0, 120),
+        message: msg.slice(0, 1000),
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+      saveJSON(INQUIRIES_KEY, list);
+      closeInquiryModal();
+      alert('Message sent to Admin!');
+    };
+
+    function pickForSlot(slotId, activeAds) {
+      const matched = activeAds.filter(a => a.slotId === slotId);
+      if (!matched.length) return null;
+      return matched[Math.floor(Math.random() * matched.length)];
+    }
+
+    function buildMediaEl(ad, cls = '') {
+      if (!ad?.mediaSrc || !isSafeMediaSrc(ad.mediaSrc)) {
+        const d = document.createElement('div'); d.className = `muted ${cls}`; d.style.padding = '12px'; d.textContent = 'No media file'; return d;
+      }
+      if (ad.mediaType === 'video') {
+        const v = document.createElement('video'); v.className = cls; v.src = ad.mediaSrc; v.autoplay = true; v.muted = true; v.loop = true; v.playsInline = true; v.controls = true; return v;
+      }
+      const img = document.createElement('img'); img.className = cls; img.src = ad.mediaSrc; img.alt = ad.title || 'Ad'; return img;
+    }
+
+    function createSlotElement(slot, ad, isHero, emptyText) {
+      const el = document.createElement(isHero ? 'div' : 'aside');
+      el.id = slot.id;
+      el.className = isHero ? 'hero-ad' : 'side-ad';
+
+      if (!ad) {
+        el.title = 'Click to contact Admin';
+        const tag = document.createElement('span'); tag.className = 'ad-tag'; tag.textContent = `#${slot.id}`;
+        const desc = document.createElement('div'); desc.className = 'muted'; desc.style.marginTop = '6px'; desc.textContent = emptyText;
+        if (isHero) {
+          const st = document.createElement('strong'); st.textContent = ` ${slot.label}`;
+          el.append(tag, st, desc);
+        } else {
+          el.append(tag, desc);
+        }
+        el.onclick = () => openInquiryModal(slot.id, slot.label);
+        return el;
+      }
+
+      const safeUrl = sanitizeUrl(ad.url);
+      el.title = safeUrl || 'Ad';
+      if (safeUrl) el.onclick = () => window.open(safeUrl, '_blank', 'noopener,noreferrer');
+
+      if (isHero) {
+        const top = document.createElement('div'); top.className = 'row'; top.style.justifyContent = 'space-between';
+        const left = document.createElement('div');
+        const tag = document.createElement('span'); tag.className = 'ad-tag'; tag.textContent = `#${slot.id}`;
+        const st = document.createElement('strong'); st.textContent = ` ${ad.title || ''}`;
+        left.append(tag, st); top.appendChild(left);
+        if (safeUrl) {
+          const a = document.createElement('a'); a.href = safeUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.className = 'btn secondary'; a.textContent = 'Open'; a.onclick = (e) => e.stopPropagation();
+          top.appendChild(a);
+        }
+        const wrap = document.createElement('div'); wrap.className = 'hero-media-wrap'; wrap.appendChild(buildMediaEl(ad));
+        const d = document.createElement('div'); d.className = 'muted'; d.textContent = ad.desc || '';
+        el.append(top, wrap, d);
+      } else {
+        const tag = document.createElement('span'); tag.className = 'ad-tag'; tag.textContent = `#${slot.id}`;
+        const body = document.createElement('div'); body.style.marginTop = '8px';
+        const st = document.createElement('strong'); st.textContent = ad.title || '';
+        const d = document.createElement('div'); d.className = 'muted'; d.textContent = ad.desc || '';
+        body.append(buildMediaEl(ad, 'side-ad-media'), st, d);
+        el.append(tag, body);
+      }
+      return el;
+    }
+
+    function renderDynamicAds() {
+      const dict = I18N[currentLang] || I18N.en;
+      const slots = loadJSON(SLOTS_KEY, DEFAULT_SLOTS);
+      const activeAds = loadJSON(ADS_KEY, DEFAULT_ADS).filter(a => a.active);
+
+      dynamicHeroContainer.innerHTML = '';
+      slots.filter(s => s.side === 'center').forEach(s => {
+        dynamicHeroContainer.appendChild(createSlotElement(s, pickForSlot(s.id, activeAds), true, dict.emptySlot));
+      });
+
+      const fillSide = (container, side) => {
+        container.innerHTML = '';
+        slots.filter(s => s.side === side).forEach(s => {
+          container.appendChild(createSlotElement(s, pickForSlot(s.id, activeAds), false, dict.emptySlot));
+        });
+      };
+      fillSide(leftAdContainer, 'left');
+      fillSide(rightAdContainer, 'right');
+    }
+
+    function renderSiteInfo() {
+      const info = loadJSON(SITE_INFO_KEY, DEFAULT_SITE_INFO);
+      siteTitle.textContent = info.title || DEFAULT_SITE_INFO.title;
+      siteTagline.textContent = info.tagline || DEFAULT_SITE_INFO.tagline;
+      infoFeed.innerHTML = '';
+      (info.items || DEFAULT_SITE_INFO.items).forEach(x => {
+        const box = document.createElement('div'); box.className = 'info-box'; box.textContent = x;
+        infoFeed.appendChild(box);
+      });
+    }
+
+    function showView(v) {
+      homeView.classList.toggle('hidden', v !== 'home'); studioView.classList.toggle('hidden', v !== 'studio');
+      navHome.classList.toggle('active', v === 'home'); navStudio.classList.toggle('active', v === 'studio');
+      if (v === 'studio') { renderStudio(); draw(); }
+    }
+    navHome.onclick = () => showView('home'); navStudio.onclick = () => showView('studio'); openStudioBtn.onclick = () => showView('studio');
+
+    // Full Studio Editor (Timeline Drag/Resize + Playhead + Fade + Volume + Drag Reorder + Export)
+    const ctx = canvas.getContext('2d');
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null, audioDest = null;
+    function ensureAudio() {
+      if (!audioCtx && AudioCtx) {
+        audioCtx = new AudioCtx();
+        audioDest = audioCtx.createMediaStreamDestination();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+
+    let clips = [], dragId = null, playing = false, curTime = 0, totalDur = 10, lastTs = 0, rafId = null, recorder = null, chunks = [], exporting = false, activeFadeId = null;
+
+    const ASPECTS = { '16:9': [640, 360, '560px'], '9:16': [360, 640, '220px'], '1:1': [480, 480, '340px'], '4:3': [560, 420, '460px'] };
+    aspectSelect.onchange = (e) => { const [w, h, mw] = ASPECTS[e.target.value] || ASPECTS['16:9']; canvas.width = w; canvas.height = h; canvas.style.width = '100%'; canvas.style.maxWidth = mw; draw(); };
+
+    function recalcDur() { totalDur = clips.length ? Math.max(...clips.map(c => c.start + c.duration), 5) : 10; }
+    function alphaAt(c, local) {
+      let a = 1;
+      if (c.fadeIn > 0 && local < c.fadeIn) a = Math.min(a, Math.max(0, local / c.fadeIn));
+      if (c.fadeOut > 0 && (c.duration - local) < c.fadeOut) a = Math.min(a, Math.max(0, (c.duration - local) / c.fadeOut));
+      return a;
+    }
+
+    window.openFade = (id) => { const c = clips.find(x => x.id === id); if (!c) return; activeFadeId = id; fadeName.textContent = c.name; fadeInInput.value = c.fadeIn ?? 0; fadeOutInput.value = c.fadeOut ?? 0; fadeModal.classList.add('open'); };
+    fadeCancelBtn.onclick = () => fadeModal.classList.remove('open');
+    fadeSaveBtn.onclick = () => { const c = clips.find(x => x.id === activeFadeId); if (c) { c.fadeIn = Math.max(0, parseFloat(fadeInInput.value) || 0); c.fadeOut = Math.max(0, parseFloat(fadeOutInput.value) || 0); draw(); } fadeModal.classList.remove('open'); };
+
+    function renderStudio() {
+      if (!clips.length) { trackBox.classList.add('hidden'); clipList.innerHTML = '<div class="muted">No clips yet.</div>'; return; }
+      trackBox.classList.remove('hidden');
+      ruler.innerHTML = Array.from({ length: 6 }, (_, i) => `<span>${((totalDur * i) / 5).toFixed(1)}s</span>`).join('');
+      lanes.innerHTML = '';
+      clips.forEach((c, i) => {
+        const bar = document.createElement('div'); bar.className = 'bar';
+        const blk = document.createElement('div'); blk.className = `block ${c.type}`;
+        blk.style.left = `${(c.start / totalDur) * 100}%`; blk.style.width = `${Math.max(4, (c.duration / totalDur) * 100)}%`;
+        blk.textContent = `L${i + 1}: ${c.name}`;
+        const rh = document.createElement('div'); rh.className = 'rh'; blk.appendChild(rh);
+        blk.onpointerdown = (e) => {
+          if (e.target === rh) return; e.preventDefault();
+          const r = bar.getBoundingClientRect(), sx = e.clientX, s0 = c.start;
+          const mm = (ev) => { c.start = Math.max(0, Math.round((s0 + ((ev.clientX - sx) / r.width) * totalDur) * 10) / 10); blk.style.left = `${(c.start / totalDur) * 100}%`; draw(); };
+          const mu = () => { removeEventListener('pointermove', mm); removeEventListener('pointerup', mu); recalcDur(); renderStudio(); };
+          addEventListener('pointermove', mm); addEventListener('pointerup', mu);
+        };
+        rh.onpointerdown = (e) => {
+          e.preventDefault(); e.stopPropagation();
+          const r = bar.getBoundingClientRect(), sx = e.clientX, d0 = c.duration;
+          const mm = (ev) => { let d = Math.max(0.5, Math.round((d0 + ((ev.clientX - sx) / r.width) * totalDur) * 10) / 10); if (c.maxDur != null) d = Math.min(c.maxDur, d); c.duration = d; blk.style.width = `${Math.max(4, (c.duration / totalDur) * 100)}%`; draw(); };
+          const mu = () => { removeEventListener('pointermove', mm); removeEventListener('pointerup', mu); recalcDur(); renderStudio(); };
+          addEventListener('pointermove', mm); addEventListener('pointerup', mu);
+        };
+        bar.appendChild(blk); lanes.appendChild(bar);
+      });
+
+      clipList.innerHTML = '';
+      clips.forEach((c, i) => {
+        const row = document.createElement('div'); row.className = 'clip-row'; row.draggable = true;
+        const extra = c.type === 'text'
+          ? `<input type="text" value="${escapeHtml(c.text)}" oninput="setText(${c.id},this.value)"><input type="color" value="${escapeHtml(c.color)}" oninput="setColor(${c.id},this.value)">`
+          : `<strong>${escapeHtml(c.name)}</strong>`;
+        const fadeBtn = c.type !== 'audio' ? `<button type="button" class="ghost" onclick="openFade(${c.id})">✨ Fade (${c.fadeIn ?? 0}s/${c.fadeOut ?? 0}s)</button>` : '';
+        const vol = (c.type === 'video' || c.type === 'audio')
+          ? `<label>🔊 <input type="range" min="0" max="2" step="0.1" value="${c.volume}" oninput="setVol(${c.id},this.value)"></label>` : '';
+        row.innerHTML = `<span style="cursor:grab;">☰</span><span>L${i + 1}</span><strong>${c.type.toUpperCase()}</strong>${extra}${fadeBtn}${vol}<button type="button" class="danger" onclick="delClip(${c.id})">✕</button>`;
+        row.ondragstart = () => { dragId = c.id; row.classList.add('dragging'); };
+        row.ondragend = () => { dragId = null; row.classList.remove('dragging'); };
+        row.ondragover = (e) => e.preventDefault();
+        row.ondrop = (e) => { e.preventDefault(); const f = clips.findIndex(x => x.id === dragId), t = i; if (f > -1 && f !== t) { const [m] = clips.splice(f, 1); clips.splice(t, 0, m); renderStudio(); draw(); } };
+        clipList.appendChild(row);
+      });
+    }
+
+    window.setText = (id, v) => { const c = clips.find(x => x.id === id); if (c) { c.text = v; c.name = v || 'Text'; draw(); } };
+    window.setColor = (id, v) => { const c = clips.find(x => x.id === id); if (c) { c.color = v; draw(); } };
+    window.setVol = (id, v) => { const c = clips.find(x => x.id === id); if (c) { c.volume = parseFloat(v); if (c.gain) c.gain.gain.value = c.volume; } };
+    window.delClip = (id) => { clips = clips.filter(x => x.id !== id); recalcDur(); renderStudio(); draw(); };
+
+    addTextBtn.onclick = () => {
+      clips.push({ id: Date.now() + Math.random(), name: 'Sample Text', type: 'text', text: 'Sample Text', size: 34, color: '#ffffff', x: 50, y: 50, start: +curTime.toFixed(1), duration: 4, maxDur: null, fadeIn: 0.3, fadeOut: 0.3, volume: 1 });
+      recalcDur(); renderStudio(); draw();
+    };
+    fileInput.onchange = async (e) => {
+      ensureAudio();
+      for (const f of Array.from(e.target.files)) {
+        const url = URL.createObjectURL(f), id = Date.now() + Math.random();
+        let type = 'image', el = null, gain = null, dur = 5, maxDur = null;
+        if (f.type.startsWith('video/') || f.type.startsWith('audio/')) {
+          type = f.type.startsWith('video/') ? 'video' : 'audio'; el = document.createElement(type); el.src = url; el.crossOrigin = 'anonymous';
+          await new Promise(r => { el.onloadedmetadata = r; }); dur = +(el.duration || 5).toFixed(1); maxDur = el.duration;
+          if (audioCtx && audioDest) {
+            const src = audioCtx.createMediaElementSource(el); gain = audioCtx.createGain(); src.connect(gain); gain.connect(audioCtx.destination); gain.connect(audioDest);
+          }
+        } else { el = new Image(); el.src = url; await new Promise(r => { el.onload = r; }); }
+        clips.push({ id, name: f.name, type, el, gain, start: 0, duration: dur, maxDur, fadeIn: type === 'image' ? 0.5 : 0, fadeOut: type === 'image' ? 0.5 : 0, volume: 1 });
+      }
+      e.target.value = ''; recalcDur(); renderStudio(); draw();
+    };
+
+    function draw() {
+      ctx.save(); ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      clips.forEach(c => {
+        const inR = curTime >= c.start && curTime < c.start + c.duration;
+        if ((c.type === 'video' || c.type === 'audio') && inR && playing) {
+          const tgt = curTime - c.start; if (Math.abs(c.el.currentTime - tgt) > 0.3) c.el.currentTime = tgt; if (c.el.paused) c.el.play().catch(() => {});
+        } else if (c.el && c.el.pause && !c.el.paused) c.el.pause();
+        if (!inR) return;
+        ctx.globalAlpha = alphaAt(c, curTime - c.start);
+        if (c.type === 'video' || c.type === 'image') {
+          const w = c.el.videoWidth || c.el.width, h = c.el.videoHeight || c.el.height;
+          if (w && h) { const s = Math.min(canvas.width / w, canvas.height / h); ctx.drawImage(c.el, (canvas.width - w * s) / 2, (canvas.height - h * s) / 2, w * s, h * s); }
+        } else if (c.type === 'text') {
+          ctx.font = `bold ${c.size}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.fillStyle = c.color;
+          const x = (c.x / 100) * canvas.width, y = (c.y / 100) * canvas.height; ctx.strokeText(c.text, x, y); ctx.fillText(c.text, x, y);
+        }
+      });
+      ctx.restore();
+      if (!trackBox.classList.contains('hidden')) {
+        const lr = lanes.getBoundingClientRect(), tr = trackBox.getBoundingClientRect();
+        playhead.style.left = `${(lr.left - tr.left) + (totalDur ? Math.min(1, curTime / totalDur) : 0) * lr.width}px`;
+      }
+      timeText.textContent = `${curTime.toFixed(2)} / ${totalDur.toFixed(2)} s`;
+    }
+
+    function loop(ts) { if (!playing) return; if (!lastTs) lastTs = ts; curTime += (ts - lastTs) / 1000; lastTs = ts; if (curTime >= totalDur) { curTime = totalDur; pause(); if (exporting && recorder && recorder.state !== 'inactive') recorder.stop(); return; } draw(); rafId = requestAnimationFrame(loop); }
+    function play() { ensureAudio(); if (curTime >= totalDur) curTime = 0; playing = true; lastTs = 0; rafId = requestAnimationFrame(loop); }
+    function pause() { playing = false; cancelAnimationFrame(rafId); clips.forEach(c => { if (c.el && c.el.pause) c.el.pause(); }); draw(); }
+    function reset() { pause(); curTime = 0; clips.forEach(c => { if (c.el && 'currentTime' in c.el) c.el.currentTime = 0; }); draw(); }
+
+    playBtn.onclick = play; pauseBtn.onclick = pause; resetBtn.onclick = reset;
+    exportBtn.onclick = () => {
+      if (!clips.length) return alert('Add clips first.');
+      if (exporting) { pause(); if (recorder && recorder.state !== 'inactive') recorder.stop(); return; }
+      ensureAudio(); reset(); exporting = true; chunks = [];
+      const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const audioTracks = audioDest ? audioDest.stream.getAudioTracks() : [];
+      const stream = new MediaStream([...canvas.captureStream(30).getVideoTracks(), ...audioTracks]);
+      recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(chunks, { type: mime || 'video/webm' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `self-frame-video.${ext}`; a.click();
+        exporting = false; statusText.textContent = `Exported self-frame-video.${ext}`;
+      };
+      recorder.start(); statusText.textContent = 'Recording...'; play();
+    };
+
+    window.addEventListener('storage', () => { syncAuthGate(); renderDynamicAds(); renderSiteInfo(); renderOnline(); });
+    window.addEventListener('beforeunload', () => { const o = loadJSON(ONLINE_KEY, {}); delete o[tabId]; saveJSON(ONLINE_KEY, o); });
+
+    applyLang(); syncAuthGate(); renderDynamicAds(); renderSiteInfo(); renderStudio(); draw();
+    setInterval(updateHeartbeat, 5000);
+  </script>
+</body>
+</html>
